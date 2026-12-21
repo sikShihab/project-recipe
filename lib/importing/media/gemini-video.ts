@@ -180,6 +180,7 @@ export async function extractRecipeFromVideo(source: VideoSource): Promise<Video
 
     const interaction = await ai.interactions.create({
       model,
+      store: false,
       input: [videoInput, { type: "text", text: videoPrompt }],
       response_format: { type: "text", mime_type: "application/json" },
     });
