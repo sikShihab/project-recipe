@@ -75,6 +75,30 @@ describe("video recipe evidence normalization", () => {
     }));
   });
 
+  it("recognizes common spoken number words in evidence", () => {
+    const spoken = structuredClone(validCandidate);
+    spoken.ingredients[0].evidence.excerpt = "Add two cups of beans";
+    spoken.instructions[0].evidence.excerpt = "Stir the beans. Simmer for five minutes.";
+
+    const result = normalizeVideoRecipeCandidate(spoken);
+
+    expect(result.draft.ingredients[0]).toMatchObject({ quantity: 2, unit: "cups", ambiguous: false });
+    expect(result.draft.instructions[0].durationMinutes).toBe(5);
+  });
+
+  it("does not accept unrelated visual claims as evidence", () => {
+    const visual = structuredClone(validCandidate);
+    visual.ingredients[0].evidence = {
+      kind: "visual",
+      excerpt: "A bowl containing chopped carrots",
+      timestampSeconds: 3,
+    };
+
+    const result = normalizeVideoRecipeCandidate(visual);
+
+    expect(result.draft.ingredients).toHaveLength(0);
+  });
+
   it("does not keep quantities that are absent from their evidence", () => {
     const unsupported = structuredClone(validCandidate);
     unsupported.ingredients[0].evidence.excerpt = "Beans are visible in a bowl";
