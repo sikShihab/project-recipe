@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { RecipeInputSchema } from "@/lib/recipes/schema";
 import { getRecipe, getPublicRecipe } from "@/lib/recipes/data";
 import { toDatabaseContent } from "@/app/api/recipes/route";
+import { resolveRecipeImportStatus } from "@/lib/recipes/import-status";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -40,9 +41,14 @@ export async function PATCH(request: Request, { params }: Context) {
     if (!input.success) return NextResponse.json({ error: { message: "Check the recipe details and try again." } }, { status: 422 });
     const current = await getRecipe(supabase, id);
     if (!current || current.owner_id !== user.id) return NextResponse.json({ error: { message: "Recipe not found." } }, { status: 404 });
+    const importStatus = resolveRecipeImportStatus(
+      current.import_status,
+      input.data.ingredients.length,
+      input.data.instructions.length,
+    );
     const { data: savedId, error } = await supabase.rpc("save_recipe_content", {
       p_recipe_id: id,
-      p_content: toDatabaseContent(input.data, current.import_status),
+      p_content: toDatabaseContent(input.data, importStatus),
     });
     if (error || !savedId) throw new Error(error?.message ?? "Recipe update failed.");
 
