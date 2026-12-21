@@ -145,8 +145,8 @@ const instagramAdapter: MediaAcquisitionAdapter = {
     if (!igUserId) return { status: "user_authorization_required", platform: "instagram", metadata };
     const firstPathSegment = url.pathname.split("/").filter(Boolean)[0];
     const username = firstPathSegment && !["p", "reel", "reels", "stories", "tv", "share"].includes(firstPathSegment)
-      ? null
-      : firstPathSegment;
+      ? firstPathSegment
+      : null;
     if (!username || !/^[a-zA-Z0-9._]{1,30}$/.test(username)) {
       return { status: "video_upload_required", platform: "instagram", metadata };
     }
