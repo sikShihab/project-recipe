@@ -9,12 +9,12 @@ values (
   'recipe-video-imports',
   false,
   104857600,
-  array['video/mp4', 'video/quicktime', 'video/webm', 'video/x-msvideo', 'video/x-flv']
+  array['video/mp4', 'video/quicktime', 'video/webm', 'video/x-msvideo', 'video/avi', 'video/x-flv']
 )
 on conflict (id) do update set
   public = false,
   file_size_limit = 104857600,
-  allowed_mime_types = array['video/mp4', 'video/quicktime', 'video/webm', 'video/x-msvideo', 'video/x-flv'];
+  allowed_mime_types = array['video/mp4', 'video/quicktime', 'video/webm', 'video/x-msvideo', 'video/avi', 'video/x-flv'];
 
 create policy "recipe_video_imports_read_owner" on storage.objects
   for select to authenticated
