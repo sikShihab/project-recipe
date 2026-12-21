@@ -191,3 +191,13 @@ below together; a URL parser or hostname denylist alone is insufficient.
 - Automated tests currently cover selected parser, address-validation, robots,
   and quantity behaviors; cross-user RLS, OAuth/session, Storage,
   redirect-network, and request-size integration tests remain outstanding.
+
+
+## Temporary video uploads
+
+- The `recipe-video-imports` bucket must remain private, with authenticated owner-folder policies for select/insert/delete. Never grant anonymous access.
+- The application validates the authenticated user's UUID folder, a UUID filename, configured byte limit, supported MIME type, and file signature before analysis.
+- Temporary Supabase Storage objects are removed in a `finally` cleanup path. Gemini Files uploads are also deleted in cleanup, and Gemini Interactions use `store: false`.
+- The bucket's configured maximum must be at least the application's `RECIPE_VIDEO_MAX_BYTES` value. The current migration caps the bucket at 100 MiB while the app defaults to 50 MiB.
+- Video processing is synchronous. Confirm serverless request-duration and memory limits for the chosen deployment before enabling large uploads in production.
+- Platform access is permission-bound: YouTube URL analysis depends on Gemini's supported source access; Instagram/Facebook media requires suitable Meta permissions and eligible objects; TikTok URL metadata is not video content. Do not bypass access controls.
