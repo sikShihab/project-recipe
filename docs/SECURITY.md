@@ -159,15 +159,20 @@ below together; a URL parser or hostname denylist alone is insufficient.
 - Import quotas are enforced per authenticated user (20 jobs per 24 hours), not
   by a distributed IP-based limiter. Rate limiting for profile, search, and
   image operations is not implemented.
+- Supabase Auth leaked-password protection is currently disabled in the connected
+  project. Enable it in Authentication settings before inviting broader users.
 - Job creation now enforces the per-user quota atomically in PostgreSQL,
   overwrites client-supplied creation/status fields, prevents
   deletion/backdating, and restricts update columns/transitions. This prevents
   direct PostgREST calls from bypassing the quota by deleting or backdating
   their own job rows.
-- Supabase RLS, publication functions, private image storage, image signature
-  validation, and short-lived signed image delivery are defined in the migration
-  and app. They have not been tested against a configured Supabase project in
-  this environment.
+- Supabase RLS, owner-checked publication/content RPCs, private image and video
+  storage, image/video signature validation, and short-lived signed image
+  delivery are defined in migrations and app routes. The connected Supabase
+  project has been checked for RLS enablement, storage privacy, function grants,
+  and policy inventory. A transactional authenticated-role smoke test covered
+  recipe creation, publish, and unpublish, with all writes rolled back. Full
+  cross-user browser/API RLS and Storage integration tests remain outstanding.
 - The app does not use a Supabase service-role key. Keep it unset unless a
   future server-only operation explicitly requires it.
 - The AI adapter refuses remote non-HTTPS endpoints and endpoint URLs containing
@@ -181,7 +186,9 @@ below together; a URL parser or hostname denylist alone is insufficient.
 - The app sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
   and a restrictive `Permissions-Policy`; HSTS is sent in production. A
   nonce-based CSP and external-network egress controls remain deployment/release
-  hardening tasks.
+  hardening tasks. No Project Recipe Vercel project was found linked to the
+  repository during this review, so production hosting limits and firewall
+  configuration have not been verified.
 - Importer's permitted-IP classifier explicitly blocks Azure's `168.63.129.16`
   platform service address in addition to special-use ranges. Reassess known
   metadata/service ranges for the actual hosting network and maintain outbound
@@ -201,3 +208,11 @@ below together; a URL parser or hostname denylist alone is insufficient.
 - The bucket's configured maximum must be at least the application's `RECIPE_VIDEO_MAX_BYTES` value. The current migration caps the bucket at 100 MiB while the app defaults to 50 MiB.
 - Video processing is synchronous. Confirm serverless request-duration and memory limits for the chosen deployment before enabling large uploads in production.
 - Platform access is permission-bound: YouTube URL analysis depends on Gemini's supported source access; Instagram/Facebook media requires suitable Meta permissions and eligible objects; TikTok URL metadata is not video content. Do not bypass access controls.
+
+
+## Database function privilege model
+
+- `create_profile_for_new_user()` and `rls_auto_enable()` are trigger/event-trigger helpers. Client execution is revoked; PostgreSQL invokes them through their registered triggers.
+- `publish_recipe(uuid)`, `unpublish_recipe(uuid)`, and `save_recipe_content(uuid,jsonb)` are intentionally `SECURITY DEFINER` because authenticated users do not receive direct write grants on the underlying recipe tables. Each function has a fixed `search_path` and checks `auth.uid()` and recipe ownership. Anonymous execution is revoked. Supabase's authenticated-`SECURITY DEFINER` linter warning remains expected for these guarded RPCs; do not remove the warning by granting broad table writes without redesigning and testing the RLS model.
+- The connected project currently reports one Auth warning (leaked-password protection disabled) and three expected authenticated RPC warnings. The earlier anonymous-execution, overlapping permissive SELECT policy, and unindexed foreign-key findings were addressed.
+- A Gemini API credential was previously committed in the public example environment file. The current file contains a placeholder, but the old credential remains in Git history until it is revoked and history is rewritten. Treat it as compromised until rotation is confirmed.
