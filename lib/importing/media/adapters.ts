@@ -143,20 +143,12 @@ const instagramAdapter: MediaAcquisitionAdapter = {
     const oembed = await metaOembed("instagram", url.toString(), accessToken);
     const metadata = metadataFrom(oembed);
     if (!igUserId) return { status: "user_authorization_required", platform: "instagram", metadata };
-    let authorUsername: string | null = null;
-    if (typeof oembed?.author_url === "string") {
-      try {
-        authorUsername = new URL(oembed.author_url).pathname.split("/").filter(Boolean)[0] ?? null;
-      } catch {
-        authorUsername = null;
-      }
-    }
     const firstPathSegment = url.pathname.split("/").filter(Boolean)[0];
     const username = authorUsername ?? (firstPathSegment && !["p", "reel", "reels", "stories", "tv", "share"].includes(firstPathSegment)
       ? firstPathSegment
       : null);
     if (!username || !/^[a-zA-Z0-9._]{1,30}$/.test(username)) {
-      return { status: "metadata_only", platform: "instagram", metadata };
+      return { status: "video_upload_required", platform: "instagram", metadata };
     }
 
     const endpoint = new URL(`${META_API}/${encodeURIComponent(igUserId)}`);
