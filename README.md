@@ -8,8 +8,9 @@ Project Recipe is a web-first personal cookbook for saving, editing, organizing,
 - Supabase email/password and Google OAuth flows, password reset/update, protected pages, and safe post-auth redirects.
 - Private recipe CRUD, structured ingredients and instructions, notes, image uploads, collections, favorites, search/filter/sort, and cooking mode with ingredient checklist and timer.
 - Explicit publish/unpublish actions, public recipe discovery/detail pages, canonical and Open Graph metadata, sitemap, and Recipe JSON-LD.
-- URL and pasted-text import workflows with database-backed job status, source attribution, manual correction, deterministic Schema.org Recipe JSON-LD extraction, and optional AI-assisted extraction.
-- HTTP(S)-only server-side page fetching with public-address DNS checks and connection pinning, redirect validation, size/content/time limits, robots checks, and best-effort public access for supported social links.
+- URL, pasted-text, and video import workflows with database-backed job status, source attribution, manual correction, deterministic Schema.org Recipe JSON-LD extraction, and optional Gemini-assisted extraction.
+- Video upload analysis through Gemini, plus direct YouTube URL analysis where supported. Instagram/Facebook acquisition requires eligible Meta-authorized public professional media; TikTok oEmbed provides metadata only and requires a user-uploaded video for analysis.
+- HTTP(S)-only server-side page fetching with public-address DNS checks and connection pinning, redirect validation, size/content/time limits, robots checks, and permitted platform access only.
 - State-changing API origin checks, bounded JSON/multipart parsing, and baseline security response headers.
 - Supabase migration for profiles, recipes, private notes, ingredients, instructions, collections, collection items, favorites, import jobs, source metadata, RLS, explicit publication functions, and private image storage.
 
@@ -60,9 +61,12 @@ The web app runs on Vercel and uses Supabase PostgreSQL, Auth, and Storage. Reci
 | `NEXT_PUBLIC_APP_URL` | Yes for auth links/deployment | Canonical app origin, e.g. `http://localhost:3000` locally. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes for app data/auth | Supabase project URL. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes for app data/auth | Current browser-safe Supabase publishable key. Legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is accepted as a fallback. |
-| `AI_API_KEY` | No | Server-side key for the configured OpenAI-compatible extraction API. Without it, deterministic extraction and manual editing remain available. |
-| `AI_BASE_URL` | No | OpenAI-compatible API base URL; defaults to `https://api.openai.com/v1`. Remote endpoints must use HTTPS. |
-| `AI_MODEL` | No | Model identifier for recipe extraction. AI is disabled unless both key and model are set. |
+| `AI_API_KEY` | No | Server-side Gemini API key used by text and video extraction. Keep it only in `.env.local` and hosting secrets. |
+| `AI_BASE_URL` | No | OpenAI-compatible text extraction API base URL; defaults to `https://api.openai.com/v1`. Gemini's OpenAI-compatible endpoint is supported. |
+| `AI_MODEL` | No | Model identifier shared by configured text/video extraction. AI is disabled unless key and model are set. |
+| `RECIPE_VIDEO_MAX_BYTES` | No | Uploaded video limit in bytes; defaults to 50 MiB and accepts 5–100 MiB. Supabase bucket limit must be at least this high. |
+| `META_GRAPH_ACCESS_TOKEN` | No | Optional server-only Meta token for permitted Instagram/Facebook media access. It does not grant universal access. |
+| `META_IG_PROFESSIONAL_ID` | No | Optional Instagram professional account ID for Business Discovery. |
 
 Never commit `.env.local` or real credentials. `.env.example` contains placeholders only. Do not configure a service-role key for this app.
 
@@ -89,8 +93,8 @@ npm start         # serve the production build
 
 - Supabase must be configured and the migration applied for authentication, persistence, uploads, imports, and discovery. Migration syntax and basic RLS behavior were smoke-tested against disposable PostgreSQL with mocked Supabase schemas, but not against a live Supabase project.
 - Google OAuth requires dashboard credentials. AI extraction is optional and requires a compatible provider key/model.
-- Social platform links are only imported when accessible through permitted public page content; there are no privileged platform API integrations, video downloads, or guaranteed transcripts.
-- URL import is synchronous and bounded to a short request deadline, so slower sites may fail and there is no independent retrying worker.
+- Platform video analysis is best-effort, not universal: YouTube URL input depends on Gemini's supported source access; Instagram/Facebook media requires suitable Meta permissions and eligible public professional accounts; TikTok links provide metadata only and require video upload. No login-wall, anti-bot, or access-control bypass is performed.
+- Website and video imports run synchronously in a web request. Video analysis can exceed serverless request-duration limits for large or long videos; use small clips and verify the deployed platform's function duration before production. There is no independent retrying worker.
 - The cookbook loads up to 1,000 owned recipes before applying filters and page slicing; this is appropriate only for a small initial library and should become server-side query pagination for larger collections.
 - The import quota is per authenticated user (20 jobs per 24 hours); there is no distributed per-IP limiter.
 - A nonce-based Content Security Policy and hosting-network egress restrictions remain deployment hardening work.
