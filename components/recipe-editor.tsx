@@ -92,6 +92,13 @@ export function RecipeEditor({ recipe }: { recipe?: RecipeRow }) {
         <p className="mt-3 text-sm text-muted">Private by default. You can publish it later when you are ready.</p>
       </div>
 
+      {recipe?.import_status === "partially_completed" && (
+        <div role="status" className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+          <p className="font-semibold">This import is incomplete.</p>
+          <p className="mt-1">We saved the details we could verify, but the source did not provide a reliable ingredient list or method. Add those details yourself before saving. We have not guessed or invented them.</p>
+        </div>
+      )}
+
       <section className="space-y-5 rounded-lg border border-line bg-surface p-5 sm:p-7">
         <Field label="Recipe title" required><Input name="title" defaultValue={recipe?.title ?? ""} placeholder="e.g. Sunday tomato sauce" required /></Field>
         <Field label="A few words about it"><Textarea name="description" defaultValue={recipe?.description ?? ""} placeholder="What makes this recipe worth remembering?" /></Field>
