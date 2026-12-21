@@ -101,6 +101,22 @@ describe("video upload processing route", () => {
     expect(storageBucket.remove).not.toHaveBeenCalled();
   });
 
+  it("rejects malformed UUID filenames even inside the owner's folder", async () => {
+    const { supabase, storageBucket } = makeSupabase();
+    dependencies.getApiUser.mockResolvedValue({ supabase: supabase as never, user: { id: ownerId } });
+
+    const response = await POST(new Request("http://localhost/api/import/video", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ storagePath: `${ownerId}/------------------------------------.mp4` }),
+    }));
+
+    expect(response.status).toBe(422);
+    expect(supabase.storage.from).not.toHaveBeenCalled();
+    expect(dependencies.extractRecipeFromVideo).not.toHaveBeenCalled();
+    expect(storageBucket.remove).not.toHaveBeenCalled();
+  });
+
   it("rejects a spoofed video MIME type when the file signature is invalid", async () => {
     const { supabase, storageBucket } = makeSupabase(Buffer.from("<html>not video</html>"));
     dependencies.getApiUser.mockResolvedValue({ supabase: supabase as never, user: { id: ownerId } });

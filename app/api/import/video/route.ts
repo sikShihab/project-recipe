@@ -12,6 +12,9 @@ import { detectSourcePlatform } from "@/lib/importing/platforms";
 import { ImportError, validateImportUrl } from "@/lib/importing/safe-fetch";
 import { RecipeInputSchema } from "@/lib/recipes/schema";
 
+// Vercel Hobby supports up to 300 seconds with Fluid Compute.
+export const maxDuration = 300;
+
 const RequestSchema = z.object({
   storagePath: z.string().min(1).max(256),
   sourceUrl: z.string().url().max(2048).nullable().optional(),
@@ -19,7 +22,7 @@ const RequestSchema = z.object({
 
 function safeUploadPath(path: string, userId: string) {
   const filename = path.startsWith(`${userId}/`) ? path.slice(userId.length + 1) : "";
-  return /^[0-9a-f-]{36}\.(?:mp4|mov|webm|avi|flv)$/i.test(filename);
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:mp4|mov|webm|avi|flv)$/i.test(filename);
 }
 
 export async function POST(request: Request) {
