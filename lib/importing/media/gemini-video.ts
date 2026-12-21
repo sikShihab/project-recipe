@@ -31,8 +31,8 @@ function evidenceSupportsText(evidence: VideoEvidence, value: string) {
   // Visual observations are descriptive; require at least one meaningful
   // content word to overlap instead of trusting every model-provided claim.
   const ignored = new Set(["a", "an", "the", "and", "or", "of", "to", "with", "in", "on", "for"]);
-  const candidateWords = candidate.split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length > 2 && !ignored.has(word));
-  const excerptWords = new Set(excerpt.split(/[^\\p{L}\\p{N}]+/u).filter(Boolean));
+  const candidateWords = candidate.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2 && !ignored.has(word));
+  const excerptWords = new Set(excerpt.split(/[^\p{L}\p{N}]+/u).filter(Boolean));
   return candidateWords.some((word) => excerptWords.has(word));
 }
 
@@ -44,10 +44,10 @@ const NUMBER_WORDS: Record<string, number> = {
 
 function evidenceSupportsNumber(evidence: VideoEvidence, value: number) {
   const excerpt = normalized(evidence.excerpt);
-  const numeric = new RegExp(`(^|\\\\D)${String(value).replace(".", "\\\\.")}(?=\\\\D|$)`);
+  const numeric = new RegExp(`(^|\\D)${String(value).replace(".", "\\.")}(?=\\D|$)`);
   if (numeric.test(excerpt)) return true;
   const word = Object.entries(NUMBER_WORDS).find(([, number]) => number === value)?.[0];
-  return word ? new RegExp(`\\\\b${word}\\\\b`, "i").test(excerpt) : false;
+  return word ? new RegExp(`\\b${word}\\b`, "i").test(excerpt) : false;
 }
 
 function fieldEvidence(field: string, value: string | number | null, evidence: VideoEvidence | null): VideoFieldEvidence[] {
