@@ -3,13 +3,28 @@ import http from "node:http";
 import https from "node:https";
 import ipaddr from "ipaddr.js";
 
-const MAX_BYTES = 1_500_000;
+const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
+const MIN_MAX_BYTES = 64 * 1024;
+const MAX_MAX_BYTES = 10 * 1024 * 1024;
 const MAX_REDIRECTS = 4;
 const REQUEST_TIMEOUT_MS = 4_000;
 const DNS_TIMEOUT_MS = 2_000;
 const IMPORT_DEADLINE_MS = 6_000;
 const allowedPorts = new Set([80, 443]);
 const cloudServiceAddresses = new Set(["168.63.129.16"]);
+
+function maxResponseBytes() {
+  const configured = process.env.RECIPE_IMPORT_MAX_BYTES?.trim();
+  if (!configured || !/^\d+$/.test(configured)) return DEFAULT_MAX_BYTES;
+  const value = Number(configured);
+  return Number.isSafeInteger(value) && value >= MIN_MAX_BYTES && value <= MAX_MAX_BYTES
+    ? value
+    : DEFAULT_MAX_BYTES;
+}
+
+function isResponseTooLarge(contentLength: string | undefined, maxBytes: number) {
+  return Boolean(contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > maxBytes);
+}
 
 export class ImportError extends Error {
   constructor(
@@ -113,7 +128,12 @@ export async function resolvePublicAddress(hostname: string, timeoutMs = DNS_TIM
 type ResponseData = { statusCode: number; headers: http.IncomingHttpHeaders; body: Buffer };
 export type PublicPage = { finalUrl: string; html: string; contentType: string; statusCode: number };
 
-function requestPinned(url: URL, address: { address: string; family: number }, timeoutMs: number): Promise<ResponseData> {
+function requestPinned(
+  url: URL,
+  address: { address: string; family: number },
+  timeoutMs: number,
+  maxBytes: number,
+): Promise<ResponseData> {
   const client = url.protocol === "https:" ? https : http;
   const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
   const path = `${url.pathname || "/"}${url.search}`;
@@ -158,16 +178,15 @@ function requestPinned(url: URL, address: { address: string; family: number }, t
         reject(new ImportError("This link does not return a supported web page.", "unsupported_content"));
         return;
       }
-      const declaredLength = Number(response.headers["content-length"] ?? 0);
-      if (declaredLength > MAX_BYTES) {
+      if (isResponseTooLarge(response.headers["content-length"], maxBytes)) {
         response.destroy();
-        reject(new ImportError("The source page is too large to import.", "content_too_large"));
+        reject(new ImportError("This page is too large to import. Add the recipe manually instead.", "content_too_large"));
         return;
       }
       response.on("data", (chunk: Buffer) => {
         bytes += chunk.length;
-        if (bytes > MAX_BYTES) {
-          response.destroy(new ImportError("The source page is too large to import.", "content_too_large"));
+        if (bytes > maxBytes) {
+          response.destroy(new ImportError("This page is too large to import. Add the recipe manually instead.", "content_too_large"));
           return;
         }
         chunks.push(chunk);
@@ -205,6 +224,7 @@ export async function fetchPublicPage(
 ): Promise<PublicPage> {
   let url = validateImportUrl(input);
   const deadline = Date.now() + IMPORT_DEADLINE_MS;
+  const maxBytes = maxResponseBytes();
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw new ImportError("The source website took too long to respond.", "source_timeout");
@@ -212,7 +232,7 @@ export async function fetchPublicPage(
     const address = await resolvePublicAddress(url.hostname, Math.min(DNS_TIMEOUT_MS, remaining));
     const requestTime = Math.min(REQUEST_TIMEOUT_MS, deadline - Date.now());
     if (requestTime <= 0) throw new ImportError("The source website took too long to respond.", "source_timeout");
-    const response = await requestPinned(url, address, requestTime);
+    const response = await requestPinned(url, address, requestTime, maxBytes);
     if ([301, 302, 303, 307, 308].includes(response.statusCode)) {
       const location = response.headers.location;
       if (!location) throw new ImportError("The source page redirected unexpectedly.", "unsafe_redirect");
