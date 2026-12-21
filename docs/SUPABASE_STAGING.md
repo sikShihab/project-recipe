@@ -123,6 +123,21 @@ Open `http://localhost:3000`. Test email confirmation/sign-in, dashboard load, m
 
 To run hosted staging, add only the three required values (`NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) using the hosting provider's environment-variable UI, scoped to the staging environment. Never paste secrets into source files, build logs, issues, or chat. Rebuild/redeploy after changing environment values.
 
+## Video import Storage
+
+The migrations create two private buckets:
+
+- `recipe-images`: recipe images, limited to 5 MiB and JPEG/PNG/WebP.
+- `recipe-video-imports`: temporary user-uploaded videos, limited to 100 MiB and the supported video MIME types. The application defaults to 50 MiB (`RECIPE_VIDEO_MAX_BYTES=52428800`) and removes the temporary object after processing.
+
+For an existing project that has already applied the initial schema, apply the new migration without editing or re-running the old migration:
+
+```sh
+npx supabase db push --remote
+```
+
+The video bucket is private. Authenticated users can upload, read, and delete only objects under their own user-ID folder. The video import route independently checks the configured byte limit and file signature before sending the video to Gemini. Do not make this bucket public.
+
 ## 7. Behavioral RLS verification after connecting
 
 Create two separate staging test accounts, **Alice** and **Bob**, through the app. Use the browser sessions and normal app/API requests; do not run the behavior checks as the SQL Editor owner.
