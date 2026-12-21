@@ -23,12 +23,31 @@ function normalized(value: string) {
 }
 
 function evidenceSupportsText(evidence: VideoEvidence, value: string) {
-  if (evidence.kind === "visual") return true;
-  return normalized(evidence.excerpt).includes(normalized(value));
+  const excerpt = normalized(evidence.excerpt);
+  const candidate = normalized(value);
+  if (excerpt.includes(candidate)) return true;
+  if (evidence.kind !== "visual") return false;
+
+  // Visual observations are descriptive; require at least one meaningful
+  // content word to overlap instead of trusting every model-provided claim.
+  const ignored = new Set(["a", "an", "the", "and", "or", "of", "to", "with", "in", "on", "for"]);
+  const candidateWords = candidate.split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length > 2 && !ignored.has(word));
+  const excerptWords = new Set(excerpt.split(/[^\\p{L}\\p{N}]+/u).filter(Boolean));
+  return candidateWords.some((word) => excerptWords.has(word));
 }
 
+const NUMBER_WORDS: Record<string, number> = {
+  zero: 0, one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5,
+  six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  half: 0.5, quarter: 0.25,
+};
+
 function evidenceSupportsNumber(evidence: VideoEvidence, value: number) {
-  return new RegExp(`(^|\\D)${String(value).replace(".", "\\.")}(?=\\D|$)`).test(evidence.excerpt);
+  const excerpt = normalized(evidence.excerpt);
+  const numeric = new RegExp(`(^|\\\\D)${String(value).replace(".", "\\\\.")}(?=\\\\D|$)`);
+  if (numeric.test(excerpt)) return true;
+  const word = Object.entries(NUMBER_WORDS).find(([, number]) => number === value)?.[0];
+  return word ? new RegExp(`\\\\b${word}\\\\b`, "i").test(excerpt) : false;
 }
 
 function fieldEvidence(field: string, value: string | number | null, evidence: VideoEvidence | null): VideoFieldEvidence[] {
