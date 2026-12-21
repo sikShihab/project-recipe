@@ -144,9 +144,9 @@ const instagramAdapter: MediaAcquisitionAdapter = {
     const metadata = metadataFrom(oembed);
     if (!igUserId) return { status: "user_authorization_required", platform: "instagram", metadata };
     const firstPathSegment = url.pathname.split("/").filter(Boolean)[0];
-    const username = authorUsername ?? (firstPathSegment && !["p", "reel", "reels", "stories", "tv", "share"].includes(firstPathSegment)
-      ? firstPathSegment
-      : null);
+    const username = firstPathSegment && !["p", "reel", "reels", "stories", "tv", "share"].includes(firstPathSegment)
+      ? null
+      : firstPathSegment;
     if (!username || !/^[a-zA-Z0-9._]{1,30}$/.test(username)) {
       return { status: "video_upload_required", platform: "instagram", metadata };
     }
