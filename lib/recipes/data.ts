@@ -38,7 +38,7 @@ export type RecipeRow = {
   }>;
   recipe_source_metadata?: Array<{
     id: string;
-    source_url: string;
+    source_url: string | null;
     canonical_url: string | null;
     source_platform: string | null;
     source_title: string | null;

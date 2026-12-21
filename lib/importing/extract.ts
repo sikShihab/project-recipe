@@ -4,13 +4,22 @@ import { parseIngredientLine } from "@/lib/recipes/quantity";
 import { fetchPublicPage, ImportError, validateImportUrl } from "@/lib/importing/safe-fetch";
 import { getSourceAdapter } from "@/lib/importing/platforms";
 import { extractWithAi } from "@/lib/importing/provider";
+import { acquireVideoFromUrl } from "@/lib/importing/media/adapters";
+import { getVideoMaxBytes } from "@/lib/importing/media/config";
+import { extractRecipeFromVideo } from "@/lib/importing/media/gemini-video";
 
 export type ImportEvidence = {
   title?: string;
   description?: string;
   ingredients?: string[];
   instructions?: string[];
-  fields?: Array<{ field: string; value: string; sourceExcerpt: string }>;
+  fields?: Array<{
+    field: string;
+    value: string;
+    sourceExcerpt: string;
+    sourceKind?: "spoken" | "on_screen" | "visual";
+    timestampSeconds?: number | null;
+  }>;
   structuredDataFound: boolean;
 };
 
@@ -414,7 +423,37 @@ export async function extractRecipeFromText(sourceText: string, providedTitle: s
 }
 
 export async function extractRecipeFromUrl(input: string): Promise<ImportResult> {
-  validateImportUrl(input);
+  const validatedUrl = validateImportUrl(input);
+  const sourceAdapter = getSourceAdapter(validatedUrl.hostname);
+  if (sourceAdapter.platform !== "website") {
+    const acquisition = await acquireVideoFromUrl(validatedUrl.toString(), { maxBytes: getVideoMaxBytes() });
+    if (acquisition.status !== "video_available") {
+      throw new ImportError(
+        "We found your video, but this platform doesn't allow us to access its video file directly. Upload the video to extract the recipe.",
+        "video_upload_required",
+      );
+    }
+    const videoResult = await extractRecipeFromVideo(acquisition.source);
+    const { metadata } = acquisition.source;
+    return {
+      draft: videoResult.draft,
+      finalUrl: validatedUrl.toString(),
+      sourcePlatform: sourceAdapter.platform,
+      sourceTitle: metadata.title,
+      creatorName: metadata.creatorName,
+      attribution: metadata.creatorName ? `Originally shared by ${metadata.creatorName}` : null,
+      evidence: {
+        title: metadata.title ?? undefined,
+        description: metadata.description ?? undefined,
+        ingredients: videoResult.draft.ingredients.map((item) => item.originalText ?? item.name),
+        instructions: videoResult.draft.instructions.map((item) => item.originalText ?? item.text),
+        structuredDataFound: false,
+        fields: videoResult.evidence.fields,
+      },
+      status: videoResult.status,
+    };
+  }
+
   const page = await fetchPublicPage(input, { beforeRequest: createRobotsPolicyChecker() });
   const document = parse(page.html, { scriptingEnabled: false }) as unknown as HtmlNode;
   const jsonLd: string[] = [];
@@ -472,6 +511,10 @@ export async function extractRecipeFromUrl(input: string): Promise<ImportResult>
       title: draft.title ?? sourceTitle,
       description: draft.description ?? description,
     });
+  }
+
+  if (!hasUsefulData(draft)) {
+    throw new ImportError("We couldn't find recipe details on this page. Add it manually instead.", "no_recipe_found");
   }
 
   const adapter = getSourceAdapter(new URL(page.finalUrl).hostname);

@@ -142,7 +142,7 @@ export function RecipeView({
           </div>
           {source && <p className="mt-5 text-sm text-muted">
             {source.attribution || (source.creator_name ? `Originally shared by ${source.creator_name}` : "Recipe source")}
-            {" · "}<a href={source.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-forest underline underline-offset-4">Original source <ExternalLink size={13} /></a>
+            {source.source_url && <>{" · "}<a href={source.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-forest underline underline-offset-4">Original source <ExternalLink size={13} /></a></>}
           </p>}
           <div className="mt-6 flex flex-wrap gap-2">
             {owner && <Link href={`/recipes/${recipe.id}/edit`}><Button variant="secondary"><Pencil size={15} /> Edit</Button></Link>}

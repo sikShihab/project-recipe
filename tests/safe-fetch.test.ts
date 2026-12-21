@@ -3,7 +3,7 @@ import http from "node:http";
 import { PassThrough } from "node:stream";
 import type { ClientRequest, IncomingHttpHeaders, IncomingMessage, RequestOptions } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchPublicPage } from "../lib/importing/safe-fetch";
+import { fetchPublicMedia, fetchPublicPage } from "../lib/importing/safe-fetch";
 
 type MockResponse = {
   statusCode?: number;
@@ -145,6 +145,52 @@ describe("safe page response sizes", () => {
     ]);
 
     await expect(fetchPublicPage("http://93.184.216.34/recipe")).rejects.toMatchObject({
+      code: "content_too_large",
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("pinned video media fetch", () => {
+  it("returns supported video bytes", async () => {
+    const body = Buffer.from("video-bytes");
+    mockHttpResponses([{
+      headers: { "content-type": "video/mp4", "content-length": String(body.length) },
+      body,
+    }]);
+
+    await expect(fetchPublicMedia("http://93.184.216.34/video", { maxBytes: 65536 })).resolves.toMatchObject({
+      body,
+      contentType: "video/mp4",
+    });
+  });
+
+  it("rejects non-video responses", async () => {
+    mockHttpResponses([{ headers: { "content-type": "text/html" }, body: "not a video" }]);
+
+    await expect(fetchPublicMedia("http://93.184.216.34/video", { maxBytes: 65536 })).rejects.toMatchObject({
+      code: "unsupported_content",
+    });
+  });
+
+  it("enforces the actual byte limit without Content-Length", async () => {
+    mockHttpResponses([{
+      headers: { "content-type": "video/mp4" },
+      body: Buffer.alloc(65537, 97),
+    }]);
+
+    await expect(fetchPublicMedia("http://93.184.216.34/video", { maxBytes: 65536 })).rejects.toMatchObject({
+      code: "content_too_large",
+    });
+  });
+
+  it("checks every redirect destination", async () => {
+    const request = mockHttpResponses([
+      { statusCode: 302, headers: { location: "http://1.1.1.1/video" } },
+      { headers: { "content-type": "video/mp4", "content-length": "65537" } },
+    ]);
+
+    await expect(fetchPublicMedia("http://93.184.216.34/video", { maxBytes: 65536 })).rejects.toMatchObject({
       code: "content_too_large",
     });
     expect(request).toHaveBeenCalledTimes(2);
