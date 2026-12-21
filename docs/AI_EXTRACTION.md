@@ -19,7 +19,7 @@ URL extraction creates a private, editable draft from content the application is
 
 ## Provider-independent interface
 
-The application defines its own provider-neutral Zod candidate schema and extraction service. The initial adapter calls an OpenAI-compatible chat-completions endpoint using `AI_API_KEY`, `AI_MODEL`, and optional `AI_BASE_URL`; remote endpoints must use HTTPS and cannot embed credentials or query parameters. HTTP is allowed only for localhost during non-production development. The adapter returns the app's provider-neutral candidate structure. The domain workflow consumes that schema rather than provider SDK types. Without a configured key/model, extraction returns no AI candidate and deterministic/manual functionality continues.
+The application defines its own provider-neutral Zod candidate schema and extraction service. Text extraction uses the provider-neutral adapter and `AI_API_KEY`, `AI_MODEL`, and optional `AI_BASE_URL`. Video extraction uses the Google GenAI SDK and Gemini Interactions API with the configured `AI_MODEL`. Video interactions set `store: false`; temporary Gemini Files uploads are deleted in a `finally` cleanup path. Keep provider credentials server-only. Without a configured key/model, deterministic/manual functionality continues.
 
 The interface must support:
 
@@ -61,7 +61,7 @@ The current database statuses are `pending`, `processing`, `completed`, `partial
 - `completed`: ingredients and instructions were extracted and persisted; this does not imply the recipe is correct or published.
 - `partially_completed`: any incomplete extraction, including metadata-only results, requires user review.
 - `failed`: extraction could not produce a usable result; include a safe, stable error category and preserve the original URL when allowed.
-- URL and pasted-text extraction run synchronously in the authenticated Route Handler. Job rows persist state/evidence; there is no queue worker, polling API, retry API, or cancellation API yet.
+- URL, pasted-text, and video extraction run synchronously in authenticated Route Handlers. Job rows persist state/evidence; there is no queue worker, polling API, retry API, or cancellation API yet. Video analysis can exceed serverless request-duration limits, so production deployment duration must be verified.
 - The route stores the resulting draft, source metadata, job status, and evidence before returning success. If persistence fails, it reports an error instead of claiming the job completed.
 - The current per-user quota is 20 import jobs per rolling 24-hour period.
 

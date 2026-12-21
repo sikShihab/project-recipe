@@ -1,6 +1,8 @@
 alter table public.recipe_source_metadata
   alter column source_url drop not null;
 
+-- Private temporary storage for user-uploaded video imports.
+-- Files are deleted by the video import route after analysis completes.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'recipe-video-imports',
@@ -26,6 +28,7 @@ create policy "recipe_video_imports_insert_owner" on storage.objects
   with check (
     bucket_id = 'recipe-video-imports'
     and (storage.foldername(name))[1] = (select auth.uid())::text
+    and array_length(storage.foldername(name), 1) = 1
   );
 
 create policy "recipe_video_imports_delete_owner" on storage.objects
