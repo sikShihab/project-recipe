@@ -19,7 +19,7 @@ const RequestSchema = z.object({
 
 function safeUploadPath(path: string, userId: string) {
   const filename = path.startsWith(`${userId}/`) ? path.slice(userId.length + 1) : "";
-  return /^[0-9a-f-]{36}\.(?:mp4|mov|webm|avi|flv)$/i.test(filename);
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:mp4|mov|webm|avi|flv)$/i.test(filename);
 }
 
 export async function POST(request: Request) {
