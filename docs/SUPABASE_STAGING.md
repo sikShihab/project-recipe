@@ -138,6 +138,14 @@ npx supabase db push --remote
 
 The video bucket is private. Authenticated users can upload, read, and delete only objects under their own user-ID folder. The video import route independently checks the configured byte limit and file signature before sending the video to Gemini. Do not make this bucket public.
 
+## Database security and migration history
+
+The recipe save/publish RPCs are intentionally `SECURITY DEFINER`: the application does not grant authenticated clients direct write privileges on the underlying recipe tables. Each function uses a fixed `search_path` and checks `auth.uid()` plus recipe ownership before changing data. Do not convert these functions to `SECURITY INVOKER` unless the table grants and RLS model are redesigned and verified together. Anonymous execution is revoked; the remaining Supabase linter warning for authenticated execution is expected for these owner-checked RPCs.
+
+The current connected Project Recipe database has applied the video bucket, RPC permission, policy overlap, foreign-key index, and guarded RPC migrations. The repository migration filenames use the exact versions recorded by Supabase so a linked checkout can compare migration history correctly. For an existing linked project, inspect first with `npx supabase migration list --remote`, then use `npx supabase db push --remote` only when the local and remote histories show pending migrations. Never re-run SQL manually or edit an applied migration to force it into sync.
+
+A transactional smoke test was run as the `authenticated` database role using the existing test account context: create recipe via `save_recipe_content`, publish, unpublish, then rollback. All test writes were rolled back. This validates the RPC privilege path, not full browser-level cross-user RLS behavior.
+
 ## 7. Behavioral RLS verification after connecting
 
 Create two separate staging test accounts, **Alice** and **Bob**, through the app. Use the browser sessions and normal app/API requests; do not run the behavior checks as the SQL Editor owner.
